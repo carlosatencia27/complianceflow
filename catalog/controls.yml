@@ -1,0 +1,98 @@
+# Controles internos de Acme Andina (empresa ficticia): cada uno dice qué marcos cubre y con qué evidencia técnica se
+# verifica de forma automática. "manual" = no hay evidencia automática: se adjunta un documento con dueño y vencimiento.
+# Los umbrales (90 días, 24 horas…) son la política interna del laboratorio; cada empresa pone los suyos.
+controls:
+  - id: IAM-01
+    title: MFA obligatorio para cuentas con privilegios
+    maps: { iso27001: [A.8.2, A.8.5], nist_csf: [PR.AA-03], ley1581: [L1581.Art17.d] }
+    checks:
+      - { id: IAM-01.a, check: mfa_admins, source: iam/users.json, title: Todas las cuentas administrativas activas tienen MFA }
+  - id: IAM-02
+    title: MFA para todo el personal
+    maps: { iso27001: [A.8.5], nist_csf: [PR.AA-03] }
+    checks:
+      - { id: IAM-02.a, check: mfa_all, source: iam/users.json, title: Todas las cuentas activas tienen MFA }
+  - id: IAM-03
+    title: Retiro oportuno de accesos
+    maps: { iso27001: [A.5.18], nist_csf: [PR.AA-01], ley1581: [L1581.Art17.d] }
+    checks:
+      - { id: IAM-03.a, check: no_departed_active, source: iam/users.json, title: Nadie que salió de la empresa conserva una cuenta activa }
+      - { id: IAM-03.b, check: inactive_disabled, source: iam/users.json, params: { days: 90 }, title: Cuentas sin uso por más de 90 días están deshabilitadas }
+  - id: IAM-04
+    title: Revisión periódica de accesos privilegiados
+    maps: { iso27001: [A.5.15, A.5.18, A.8.2], nist_csf: [PR.AA-05] }
+    checks:
+      - { id: IAM-04.a, check: access_review_recent, source: iam/access_review.json, params: { days: 90 }, title: La última revisión de accesos tiene menos de 90 días y cubre a todos los administradores }
+  - id: DAT-01
+    title: Cifrado de datos en reposo y sin almacenamiento público
+    maps: { iso27001: [A.8.24, A.5.34], nist_csf: [PR.DS-01], ley1581: [L1581.Art4.g, L1581.Art17.d] }
+    checks:
+      - { id: DAT-01.a, check: buckets_encrypted, source: cloud/storage.json, title: Todo el almacenamiento está cifrado en reposo }
+      - { id: DAT-01.b, check: no_public_personal_data, source: cloud/storage.json, title: Ningún almacenamiento con datos personales es público }
+  - id: DAT-02
+    title: Cifrado en tránsito hacia la base de datos
+    maps: { iso27001: [A.8.24], nist_csf: [PR.DS-02], ley1581: [L1581.Art17.d] }
+    checks:
+      - { id: DAT-02.a, check: db_tls, source: db/postgres.json, title: La base de datos exige TLS y contraseñas SCRAM }
+  - id: WEB-01
+    title: Configuración segura de la tienda web
+    maps: { iso27001: [A.8.9, A.8.24], nist_csf: [PR.PS-01, PR.DS-02] }
+    checks:
+      - { id: WEB-01.a, check: http_headers, source: web/headers.json, title: La tienda responde con HSTS, CSP, nosniff y sin anunciar la versión del servidor }
+  - id: BCK-01
+    title: Copias de respaldo diarias y probadas
+    maps: { iso27001: [A.8.13], nist_csf: [PR.DS-11], ley1581: [L1581.Art17.d] }
+    checks:
+      - { id: BCK-01.a, check: backup_recent, source: backups/backups.json, params: { hours: 26 }, title: Cada base tiene una copia exitosa de las últimas 26 horas }
+      - { id: BCK-01.b, check: restore_tested, source: backups/backups.json, params: { days: 90 }, title: Se probó restaurar cada base en los últimos 90 días }
+  - id: VUL-01
+    title: Gestión de vulnerabilidades
+    maps: { iso27001: [A.8.8], nist_csf: [ID.RA-01] }
+    checks:
+      - { id: VUL-01.a, check: no_overdue_vulns, source: vuln/trivy.json, params: { CRITICAL: 15, HIGH: 30 }, title: Sin vulnerabilidades críticas (15 días) o altas (30 días) con arreglo disponible vencidas }
+  - id: LOG-01
+    title: Registro centralizado de eventos
+    maps: { iso27001: [A.8.15], nist_csf: [PR.PS-04] }
+    checks:
+      - { id: LOG-01.a, check: log_retention, source: logging/config.json, params: { days: 180 }, title: Todos los sistemas envían logs al SIEM y se conservan al menos 180 días }
+  - id: DEV-01
+    title: Desarrollo seguro y control de cambios
+    maps: { iso27001: [A.8.25, A.8.32], nist_csf: [PR.PS-06] }
+    checks:
+      - { id: DEV-01.a, check: branch_protection, source: sdlc/repos.json, title: Las ramas principales exigen revisión y no admiten push directo }
+      - { id: DEV-01.b, check: ci_security_scan, source: sdlc/repos.json, title: Cada repositorio corre escaneo de seguridad en CI }
+  - id: PRIV-01
+    title: Bases de datos personales inscritas en el RNBD
+    maps: { ley1581: [L1581.Art25], nist_csf: [GV.OC-03], iso27001: [A.5.34] }
+    checks:
+      - { id: PRIV-01.a, check: rnbd_registered, source: privacy/inventory.json, title: Cada base con datos personales está inscrita en el RNBD y actualizada este año }
+  - id: PRIV-02
+    title: Autorización del titular
+    maps: { ley1581: [L1581.Art9], iso27001: [A.5.34] }
+    checks:
+      - { id: PRIV-02.a, check: consent_for_all, source: privacy/customers.csv, params: { consents: privacy/consents.csv }, title: Cada cliente con datos personales tiene autorización registrada (fecha, canal y finalidad) }
+  - id: PRIV-03
+    title: Atención de consultas y reclamos en plazo
+    maps: { ley1581: [L1581.Art8, L1581.Art14, L1581.Art15] }
+    checks:
+      - { id: PRIV-03.a, check: requests_on_time, source: privacy/requests.csv, params: { consulta: 10, reclamo: 15 }, title: Consultas en 10 días hábiles y reclamos en 15 días hábiles }
+  - id: PRIV-04
+    title: Conservación limitada y supresión
+    maps: { ley1581: [D1377.Art11, L1581.Art8], iso27001: [A.8.10] }
+    checks:
+      - { id: PRIV-04.a, check: retention_respected, source: privacy/inventory.json, title: Ninguna base guarda datos más allá del plazo de conservación definido }
+  - id: PRIV-05
+    title: Transferencias internacionales permitidas
+    maps: { ley1581: [L1581.Art26] }
+    checks:
+      - { id: PRIV-05.a, check: transfers_allowed, source: privacy/transfers.json, title: Cada transferencia va a un país con nivel adecuado o tiene una excepción documentada }
+  - id: IR-01
+    title: Respuesta a incidentes y reporte a la autoridad
+    maps: { iso27001: [A.5.24], nist_csf: [RS.MA-01], ley1581: [L1581.Art17.n] }
+    checks:
+      - { id: IR-01.a, check: ir_plan_tested, source: ir/incidents.json, params: { days: 365 }, title: El plan de respuesta se probó en el último año }
+      - { id: IR-01.b, check: breaches_reported, source: ir/incidents.json, params: { business_days: 15 }, title: Los incidentes con datos personales se reportaron a la SIC en máximo 15 días hábiles }
+  - id: AWR-01
+    title: Formación en seguridad y protección de datos
+    maps: { iso27001: [A.6.3], nist_csf: [PR.AT-01] }
+    manual: { evidence: Certificados del curso anual de seguridad y tratamiento de datos personales, owner: Talento humano, every_days: 365 }

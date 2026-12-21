@@ -1,0 +1,6 @@
+# Países con nivel adecuado de protección para transferencias internacionales (Ley 1581, art. 26), según la lista de la
+# SIC (Circular Externa 005 de 2017, incorporada a la Circular Única). La lista puede cambiar: verifíquela antes de usarla.
+countries: [Alemania, Austria, Bélgica, Bulgaria, Chipre, Costa Rica, Croacia, Dinamarca, Eslovaquia, Eslovenia, Estonia,
+            España, Estados Unidos, Finlandia, Francia, Grecia, Hungría, Irlanda, Islandia, Italia, Letonia, Lituania,
+            Luxemburgo, Malta, México, Noruega, Países Bajos, Perú, Polonia, Portugal, Reino Unido, República Checa,
+            República de Corea, Rumania, Serbia, Suecia]

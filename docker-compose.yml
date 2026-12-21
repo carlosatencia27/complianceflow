@@ -1,0 +1,90 @@
+name: complianceflow
+# Un solo comando:  docker compose up --build -d --wait db api web acme-web-bien acme-web-brechas  y luego
+#                   docker compose run --build --rm lab
+#   Panel: http://localhost:8086
+# Tokens de analista:  docker compose exec api cat /run/lab-secrets/analysts
+x-app: &app
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  volumes:
+    - labsecrets:/run/lab-secrets
+  networks: [lab]
+
+services:
+  secrets:
+    <<: *app
+    command: ["python", "-m", "complianceflow_api.init_secrets", "/run/lab-secrets"]
+    healthcheck: { disable: true }
+    restart: "no"
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: complianceflow
+      POSTGRES_USER: complianceflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-solo-para-uso-local}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    networks: [lab]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U complianceflow -d complianceflow"]
+      interval: 5s
+      retries: 10
+
+  # Las dos "tiendas" de Acme Andina de donde se recolectan cabeceras HTTP en vivo. Solo dentro de la red del laboratorio.
+  acme-web-bien:
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    volumes:
+      - ./lab/web/bien.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [lab]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 5s
+      retries: 10
+
+  acme-web-brechas:
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    volumes:
+      - ./lab/web/brechas.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [lab]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 5s
+      retries: 10
+
+  api:
+    <<: *app
+    environment:
+      DATABASE_URL: postgresql+psycopg://complianceflow:${POSTGRES_PASSWORD:-solo-para-uso-local}@db:5432/complianceflow
+      COMPLIANCEFLOW_INGEST_TOKEN_FILE: /run/lab-secrets/ingest
+      COMPLIANCEFLOW_ANALYSTS_FILE: /run/lab-secrets/analysts
+    depends_on:
+      db: { condition: service_healthy }
+      secrets: { condition: service_completed_successfully }
+
+  # Genera la evidencia de los dos ambientes, recolecta cabeceras en vivo, evalúa, sube al panel y termina.
+  lab:
+    <<: *app
+    command: ["complianceflow", "ci-lab"]
+    healthcheck: { disable: true }
+    restart: "no"
+    depends_on:
+      api: { condition: service_healthy }
+      acme-web-bien: { condition: service_healthy }
+      acme-web-brechas: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8086:8080"
+    networks: [lab]
+    depends_on:
+      api: { condition: service_healthy }
+
+networks:
+  lab:
+
+volumes:
+  dbdata:
+  labsecrets:
