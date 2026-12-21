@@ -1,5 +1,7 @@
 # ComplianceFlow
 
+[![CI](https://github.com/carlosatencia27/complianceflow/actions/workflows/ci.yml/badge.svg)](https://github.com/carlosatencia27/complianceflow/actions/workflows/ci.yml)
+
 **Cumplimiento como código para ISO 27001:2022, NIST CSF 2.0 y la Ley 1581 de 2012 (Colombia): cada control interno
 se conecta con evidencia técnica que se verifica sola, y el reporte para auditoría sale con un clic y con la huella
 de toda la evidencia.** Laboratorio con **Acme Andina** (empresa ficticia) y evidencia sintética.
